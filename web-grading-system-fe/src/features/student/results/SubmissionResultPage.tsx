@@ -24,6 +24,7 @@ import {
 } from '@ant-design/icons'
 import type { TableColumnsType } from 'antd'
 import { useSubmissionResult } from './useSubmissionResult'
+import { collapseAttempts } from './collapseAttempts'
 import { AiExplanationCard } from '../../../shared/ui/AiExplanationCard'
 import { AssignmentTitle } from '../submissions/AssignmentTitle'
 import { ResultScopeBadge } from '../../../shared/ui/ResultScopeBadge'
@@ -240,6 +241,9 @@ export function SubmissionResultPage() {
   const navigate = useNavigate()
   const toMessage = useApiErrorMessage()
   const { results, loading, error, isReady, timedOut, retry } = useSubmissionResult(submissionId ?? '')
+  // Review: 2026-12-08 — totals and cards below are per plan, so a submission that
+  // was graded twice for one plan must not be counted twice (9.00 x 2 = 18.00/20.00).
+  const attemptRows = collapseAttempts(results)
   // Review: 2026-11-11, Pullfrog — multi-expand so users can keep several
   // steps open while scrolling through long step tables (was single-expand
   // accordion before; users had to re-open each step after closing another).
@@ -331,8 +335,8 @@ export function SubmissionResultPage() {
     )
   }
 
-  const totalScore = results.reduce((sum, r) => sum + r.score, 0)
-  const totalMax = results.reduce((sum, r) => sum + r.maxScore, 0)
+  const totalScore = attemptRows.reduce((sum, r) => sum + r.score, 0)
+  const totalMax = attemptRows.reduce((sum, r) => sum + r.maxScore, 0)
 
   const stepColumns: TableColumnsType<StepResultResponse> = [
     {
@@ -463,7 +467,7 @@ export function SubmissionResultPage() {
 
       <AiExplanationCard submissionId={submissionId ?? ''} enabled={isReady} />
 
-      {results.map((result: ResultResponse) => (
+      {attemptRows.map((result: ResultResponse) => (
         <Card
           key={result.id}
           title={

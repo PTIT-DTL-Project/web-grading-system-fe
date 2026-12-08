@@ -17,6 +17,7 @@ import {
 import { ArrowLeftOutlined, CheckCircleOutlined, CloseCircleOutlined, LoadingOutlined } from '@ant-design/icons'
 import type { TableColumnsType } from 'antd'
 import { useSubmissionResult } from '../student/results/useSubmissionResult'
+import { collapseAttempts } from '../student/results/collapseAttempts'
 import { AiExplanationCard } from '../../shared/ui/AiExplanationCard'
 import { ResultScopeBadge } from '../../shared/ui/ResultScopeBadge'
 import { useQuery } from '@tanstack/react-query'
@@ -244,8 +245,14 @@ export function SubmissionDetailCard({
   const { t } = useTranslation()
   const toMessage = useApiErrorMessage()
   const { results, loading, error, isReady, timedOut, retry } = useSubmissionResult(submissionId)
+  // Review: 2026-12-08 — one submission may carry several rows for the SAME plan
+  // (it was graded more than once before result-service replaced rows instead of
+  // appending them). The totals below add rows up as if each were a different
+  // plan, so 6 x 9.00 rendered as 54.00/60.00. Collapse to one row per
+  // (scope, plan) here: the newest attempt wins.
+  const attemptRows = collapseAttempts(results)
   const [expandedKeys, setExpandedKeys] = useState<Key[]>([])
-  const resolvedAssignmentId = assignmentId ?? results[0]?.assignmentId
+  const resolvedAssignmentId = assignmentId ?? attemptRows[0]?.assignmentId
 
   // Use injected (lecturer) resolver when provided; otherwise fetch via
   // lecturer-scoped listPlans endpoint.
@@ -332,8 +339,8 @@ export function SubmissionDetailCard({
     )
   }
 
-  const totalScore = results.reduce((sum, r) => sum + r.score, 0)
-  const totalMax = results.reduce((sum, r) => sum + r.maxScore, 0)
+  const totalScore = attemptRows.reduce((sum, r) => sum + r.score, 0)
+  const totalMax = attemptRows.reduce((sum, r) => sum + r.maxScore, 0)
 
   const stepColumns: TableColumnsType<StepResultResponse> = [
     { title: t('result.stepName'), dataIndex: 'stepName', key: 'stepName' },
@@ -434,7 +441,7 @@ export function SubmissionDetailCard({
       enabled={isReady}
     />
 
-      {results.map((result: ResultResponse) => (
+      {attemptRows.map((result: ResultResponse) => (
         <Card
           key={result.id}
           title={
