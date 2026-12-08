@@ -105,11 +105,17 @@ export function AppLayout() {
             style={{
               background: colors.primary,
               color: colors.textOnPrimary,
-              padding: '20px 20px',
-              height: 72,
+              // Review: 2026-12-08, UI — a fixed height:72 with 20px vertical padding left
+              // 32px for two text lines (~36px), so the tagline overlapped the title
+              // (descenders clipped, "Web Grading System" looked pressed together).
+              // minHeight keeps the collapsed rail at the same 72px height while the
+              // expanded banner grows to fit both lines.
+              minHeight: 72,
+              padding: '12px 20px',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'center',
+              gap: 2,
               textDecoration: 'none',
             }}
           >
