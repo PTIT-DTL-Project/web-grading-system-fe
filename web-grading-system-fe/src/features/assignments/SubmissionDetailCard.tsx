@@ -18,7 +18,7 @@ import { ArrowLeftOutlined, CheckCircleOutlined, CloseCircleOutlined, LoadingOut
 import type { TableColumnsType } from 'antd'
 import { useSubmissionResult } from '../student/results/useSubmissionResult'
 import { collapseAttempts } from '../student/results/collapseAttempts'
-import { hasMultiplePlans, sortStepsByPlan } from '../../shared/ui/stepsByPlan'
+import { hasMultiplePlans, sortStepsByPlan, type PlanMeta } from '../../shared/ui/stepsByPlan'
 import { AiExplanationCard } from '../../shared/ui/AiExplanationCard'
 import { ResultScopeBadge } from '../../shared/ui/ResultScopeBadge'
 import { useQuery } from '@tanstack/react-query'
@@ -234,6 +234,9 @@ export interface SubmissionDetailCardProps {
   backLabelKey?: string
   /** Pre-resolved plan name resolver — avoids a student-only endpoint call from the lecturer context. */
   planName?: (planId: string | null) => string | null
+  /** Pre-loaded plans — the caller's own list, used for the plan-major sort below
+   * (the internal plans query is disabled when {@code planName} is injected). */
+  plans?: PlanMeta[]
   /** Pre-resolved assignment title — avoids a student-only endpoint call from the lecturer context. */
   title?: React.ReactNode
 }
@@ -244,6 +247,7 @@ export function SubmissionDetailCard({
   onBack,
   backLabelKey = 'result.backToSubmissions',
   planName: planNameProp,
+  plans: plansProp,
   title: titleProp,
 }: SubmissionDetailCardProps) {
   const { t } = useTranslation()
@@ -267,6 +271,11 @@ export function SubmissionDetailCard({
     staleTime: 10 * 60 * 1000,
   })
   const resolvedPlanName = planNameProp ?? ((planId: string | null) => plans?.find((p) => p.id === planId)?.name ?? null)
+  // Review: 2026-12-11, user report — with the lecturer's injected planName the plans
+  // query above stays disabled, so `plans` is undefined and the step table sorted by
+  // stepOrder alone (stepOrder restarts per plan → the plans interleaved again).
+  // Prefer the caller's pre-loaded plans for the sort.
+  const planMeta = plansProp ?? plans
 
   // Fetch assignment title via lecturer-scoped getAssignment when not prop-supplied.
   const { data: assignment } = useQuery({
@@ -520,7 +529,7 @@ export function SubmissionDetailCard({
             tableLayout="fixed"
             scroll={{ x: 'max-content' }}
             columns={stepColumns}
-            dataSource={sortStepsByPlan(result.steps, plans)}
+            dataSource={sortStepsByPlan(result.steps, planMeta)}
             pagination={false}
             size="small"
             expandable={{

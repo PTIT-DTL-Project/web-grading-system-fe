@@ -251,6 +251,7 @@ export function AssignmentResultsPage() {
         onBack={() => navigate(`${base}/submissions`)}
          backLabelKey="assignment.submissionList"
          planName={planName}
+         plans={plans}
          title={assignment?.title}
        />
     )
