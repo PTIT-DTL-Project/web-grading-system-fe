@@ -25,6 +25,7 @@ import {
 import type { TableColumnsType } from 'antd'
 import { useSubmissionResult } from './useSubmissionResult'
 import { collapseAttempts } from './collapseAttempts'
+import { hasMultiplePlans, sortStepsByPlan } from '../../../shared/ui/stepsByPlan'
 import { AiExplanationCard } from '../../../shared/ui/AiExplanationCard'
 import { AssignmentTitle } from '../submissions/AssignmentTitle'
 import { ResultScopeBadge } from '../../../shared/ui/ResultScopeBadge'
@@ -141,7 +142,10 @@ function StepEvidence({ step }: { step: StepResultResponse }) {
           <Table
             rowKey={(_, index) => String(index)}
             columns={[
-              { title: t('result.assertionKind'), dataIndex: 'kind', key: 'kind', width: 130 },
+              { title: t('result.assertionKind'), dataIndex: 'kind', key: 'kind', width: 130,
+                // Review: 2026-12-11 — raw kinds (TABLE_EXISTS…) are authoring tokens;
+                // the result view reads them like the config preview does.
+                render: (kind: string) => t(`step.assertionKindOptions.${kind}`, { defaultValue: kind }) },
               {
                 title: t('result.expectedValue'),
                 dataIndex: 'expected',
@@ -338,7 +342,22 @@ export function SubmissionResultPage() {
   const totalScore = attemptRows.reduce((sum, r) => sum + r.score, 0)
   const totalMax = attemptRows.reduce((sum, r) => sum + r.maxScore, 0)
 
+  // Review: 2026-12-11, user report — FULL-scope rows concatenate all test plans'
+  // steps (stepOrder restarts per plan); sort by plan sequence and show a plan
+  // column only when a result mixes plans.
+  const showPlanColumn = attemptRows.some((r) => hasMultiplePlans(r.steps ?? []))
   const stepColumns: TableColumnsType<StepResultResponse> = [
+    ...(showPlanColumn
+      ? [
+          {
+            title: t('result.plan'),
+            dataIndex: 'planId',
+            key: 'plan',
+            width: 160,
+            render: (planId: string | null) => planName(planId) ?? '—',
+          },
+        ]
+      : []),
     {
       title: t('result.stepName'),
       dataIndex: 'stepName',
@@ -526,7 +545,7 @@ export function SubmissionResultPage() {
             tableLayout="fixed"
             scroll={{ x: 'max-content' }}
             columns={stepColumns}
-            dataSource={result.steps}
+            dataSource={sortStepsByPlan(result.steps, plans)}
             pagination={false}
             size="small"
             expandable={{

@@ -14,6 +14,7 @@ import { useAssignmentStudents } from './useAssignmentStudents'
 import { listResults, getAssignment } from '../../shared/api/endpoints/assignments'
 import { ResultScopeBadge } from '../../shared/ui/ResultScopeBadge'
 import { LecturerStepEvidence } from './LecturerStepEvidence'
+import { hasMultiplePlans, sortStepsByPlan, type PlanMeta } from '../../shared/ui/stepsByPlan'
 import { AiExplanationCard } from '../../shared/ui/AiExplanationCard'
 import { SubmissionDetailCard } from './SubmissionDetailCard'
 import type { FilterConfig } from '../../shared/ui/FilterBar'
@@ -33,10 +34,14 @@ const EMPTY_FILTERS: ResultsFilters = { studentCode: '' }
 // identity on every parent render, so React unmounts/remounts it and resets
 // its `expandedKeys` state. Hoisting to module level preserves the expanded
 // rows across parent re-renders (filter changes, pagination, reload, etc.).
-function StepTable({ steps }: { steps: AssignmentResultStepResponse[] | null | undefined }) {
+function StepTable({ steps, plans }: { steps: AssignmentResultStepResponse[] | null | undefined; plans?: PlanMeta[] }) {
   const { t } = useTranslation()
   const [expandedKeys, setExpandedKeys] = useState<Key[]>([])
-  const rows = steps ?? []
+  // Review: 2026-12-11, user report — FULL-scope rows concatenate all test plans'
+  // steps (stepOrder restarts per plan); sort by plan sequence + show a plan column
+  // only when a result mixes plans.
+  const rows = plans ? sortStepsByPlan(steps ?? [], plans) : (steps ?? [])
+  const showPlanColumn = hasMultiplePlans(rows)
   const isExpandable = (step: AssignmentResultStepResponse) =>
     !!(step.actualValue || step.expectedValue || step.errorMessage ||
        step.assertionDetails || step.extractedVars || step.requestUrl ||
@@ -69,6 +74,18 @@ function StepTable({ steps }: { steps: AssignmentResultStepResponse[] | null | u
       <Table
         dataSource={rows}
         columns={[
+          ...(showPlanColumn
+            ? [
+                {
+                  title: t('result.plan'),
+                  dataIndex: 'planId',
+                  key: 'plan',
+                  width: 160,
+                  render: (planId: string | null) =>
+                    plans?.find((p) => p.id === planId)?.name ?? '—',
+                },
+              ]
+            : []),
           { title: t('result.stepName'), dataIndex: 'stepName', key: 'stepName' },
           { title: t('result.stepType'), dataIndex: 'stepType', key: 'stepType', width: 140,
       render: (v: string) => t(`step.typeOptions.${v}`, { defaultValue: v }) },
@@ -360,7 +377,7 @@ export function AssignmentResultsPage() {
                   pagination={false}
                   size="small"
                   expandable={{
-                    expandedRowRender: (result: AssignmentResultResponse) => <StepTable steps={result.steps} />,
+                    expandedRowRender: (result: AssignmentResultResponse) => <StepTable steps={result.steps} plans={plans} />,
                   }}
                 />
               </>

@@ -296,7 +296,11 @@
       "greater_than": "Giá trị lớn hơn",
       "less_than": "Giá trị nhỏ hơn",
       "matches_regex": "Khớp biểu thức chính quy",
-      "any_of": "Một trong các điều kiện"
+      "any_of": "Một trong các điều kiện",
+      "TABLE_EXISTS": "Bảng tồn tại",
+      "COLUMN_EXISTS": "Cột tồn tại",
+      "PRIMARY_KEY": "Khóa chính",
+      "INDEX_EXISTS": "Index tồn tại"
     },
     "extractSentence": "Lưu giá trị tại {{source}} (biểu thức «{{expression}}») vào biến «{{name}}».",
     "extractSource": {

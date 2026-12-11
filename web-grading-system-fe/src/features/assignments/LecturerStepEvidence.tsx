@@ -104,7 +104,10 @@ export function LecturerStepEvidence({ step }: { step: LecturerStep }) {
           <Table
             rowKey={(_, index) => String(index)}
             columns={[
-              { title: t('result.assertionKind'), dataIndex: 'kind', key: 'kind', width: 130 },
+              { title: t('result.assertionKind'), dataIndex: 'kind', key: 'kind', width: 130,
+                // Review: 2026-12-11 — raw kinds (TABLE_EXISTS…) are authoring tokens;
+                // the result view reads them like the config preview does.
+                render: (kind: string) => t(`step.assertionKindOptions.${kind}`, { defaultValue: kind }) },
               {
                 title: t('result.expectedValue'),
                 dataIndex: 'expected',

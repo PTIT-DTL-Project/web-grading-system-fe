@@ -18,6 +18,7 @@ import { ArrowLeftOutlined, CheckCircleOutlined, CloseCircleOutlined, LoadingOut
 import type { TableColumnsType } from 'antd'
 import { useSubmissionResult } from '../student/results/useSubmissionResult'
 import { collapseAttempts } from '../student/results/collapseAttempts'
+import { hasMultiplePlans, sortStepsByPlan } from '../../shared/ui/stepsByPlan'
 import { AiExplanationCard } from '../../shared/ui/AiExplanationCard'
 import { ResultScopeBadge } from '../../shared/ui/ResultScopeBadge'
 import { useQuery } from '@tanstack/react-query'
@@ -129,7 +130,10 @@ function StepEvidence({ step }: { step: StepResultResponse }) {
           <Table
             rowKey={(_, index) => String(index)}
             columns={[
-              { title: t('result.assertionKind'), dataIndex: 'kind', key: 'kind', width: 130 },
+              { title: t('result.assertionKind'), dataIndex: 'kind', key: 'kind', width: 130,
+                // Review: 2026-12-11 — raw kinds (TABLE_EXISTS…) are authoring tokens;
+                // the result view reads them like the config preview does.
+                render: (kind: string) => t(`step.assertionKindOptions.${kind}`, { defaultValue: kind }) },
               {
                 title: t('result.expectedValue'),
                 dataIndex: 'expected',
@@ -342,7 +346,23 @@ export function SubmissionDetailCard({
   const totalScore = attemptRows.reduce((sum, r) => sum + r.score, 0)
   const totalMax = attemptRows.reduce((sum, r) => sum + r.maxScore, 0)
 
+  // Review: 2026-12-11, user report — a FULL-scope result concatenates every test
+  // plan's steps (stepOrder restarts at 1 per plan), so the flat table interleaved
+  // the plans. Sort by the plan's sequenceOrder and show a plan column only when a
+  // result really mixes plans (PLAN-scope rows keep the flat layout).
+  const showPlanColumn = attemptRows.some((r) => hasMultiplePlans(r.steps ?? []))
   const stepColumns: TableColumnsType<StepResultResponse> = [
+    ...(showPlanColumn
+      ? [
+          {
+            title: t('result.plan'),
+            dataIndex: 'planId',
+            key: 'plan',
+            width: 160,
+            render: (planId: string | null) => resolvedPlanName(planId) ?? '—',
+          },
+        ]
+      : []),
     { title: t('result.stepName'), dataIndex: 'stepName', key: 'stepName' },
     { title: t('result.stepType'), dataIndex: 'stepType', key: 'stepType', width: 140,
       render: (v: string) => t(`step.typeOptions.${v}`, { defaultValue: v }) },
@@ -500,7 +520,7 @@ export function SubmissionDetailCard({
             tableLayout="fixed"
             scroll={{ x: 'max-content' }}
             columns={stepColumns}
-            dataSource={result.steps}
+            dataSource={sortStepsByPlan(result.steps, plans)}
             pagination={false}
             size="small"
             expandable={{

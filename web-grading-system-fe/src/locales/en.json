@@ -296,7 +296,11 @@
       "greater_than": "Value greater than",
       "less_than": "Value less than",
       "matches_regex": "Matches regex",
-      "any_of": "Any of the conditions"
+      "any_of": "Any of the conditions",
+      "TABLE_EXISTS": "Table exists",
+      "COLUMN_EXISTS": "Column exists",
+      "PRIMARY_KEY": "Primary key",
+      "INDEX_EXISTS": "Index exists"
     },
     "extractSentence": "Store the value at {{source}} (expression \"{{expression}}\") in the variable \"{{name}}\".",
     "extractSource": {
