@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { memo, useEffect, useState } from 'react'
 import { SyncOutlined, BulbOutlined, DownOutlined } from '@ant-design/icons'
 import { colors } from '../../../shared/theme/tokens'
 import './reasoning-card.css'
@@ -9,10 +9,20 @@ interface Props {
   status: 'RUNNING' | 'COMPLETED'
   available: boolean
   onExpand?: () => void
+  /** Stable item id, so the parent can restore the open state when the card is mounted again. */
+  itemId?: string
+  defaultOpen?: boolean
+  onOpenChange?: (itemId: string, open: boolean) => void
 }
 
-export function ReasoningCard({ modelTurn, text, status, available, onExpand }: Props) {
-  const [open, setOpen] = useState(status === 'RUNNING')
+export const ReasoningCard = memo(function ReasoningCard({ modelTurn, text, status, available, onExpand,
+  itemId, defaultOpen, onOpenChange }: Props) {
+  const [open, setOpen] = useState(defaultOpen ?? status === 'RUNNING')
+  useEffect(() => {
+    if (itemId) onOpenChange?.(itemId, open)
+  }, [itemId, open, onOpenChange])
+  // A finished turn without any reasoning has nothing to show: the provider skipped it.
+  if (status === 'COMPLETED' && !available && !text) return null
   return (
     <section style={{ margin: '0 0 10px 42px', border: `1px solid ${colors.border}`, borderRadius: 8, background: colors.surface }}>
       <button type="button" onClick={() => setOpen(value => {
@@ -28,14 +38,14 @@ export function ReasoningCard({ modelTurn, text, status, available, onExpand }: 
         <DownOutlined style={{ transform: open ? 'rotate(180deg)' : undefined }} />
       </button>
       {open && <div style={{ padding: '0 10px 10px' }}>
-        {available || Boolean(text) ? <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 320,
+        {available || text ? <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 320,
           overflowY: 'auto', margin: 0, fontFamily: 'inherit', fontSize: 12, lineHeight: 1.55 }}>
             {text}{status === 'RUNNING' && <span className="reasoning-cursor" aria-hidden="true" />}
           </pre>
           : <span style={{ fontSize: 12, color: colors.neutral }}>
-              {status === 'RUNNING' ? 'Đang chờ dữ liệu suy luận...' : 'Reasoning không được provider trả về'}
+              Đang chờ dữ liệu suy luận...
             </span>}
       </div>}
     </section>
   )
-}
+})

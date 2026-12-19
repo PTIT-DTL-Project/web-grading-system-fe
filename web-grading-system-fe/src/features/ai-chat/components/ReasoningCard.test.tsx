@@ -32,9 +32,23 @@ describe('ReasoningCard', () => {
     expect(screen.getByText('Đang chờ dữ liệu suy luận...')).toBeTruthy()
   })
 
-  it('reports missing reasoning after streaming finishes', () => {
-    const view = render(<ReasoningCard modelTurn={1} text="" status="COMPLETED" available={false} />)
-    fireEvent.click(view.container.querySelector('button')!)
-    expect(view.container.textContent).toContain('Reasoning không được provider trả về')
+  it('hides the card when the turn finished without reasoning', () => {
+    const view = render(<ReasoningCard modelTurn={1} text="" status="RUNNING" available={false} />)
+    view.rerender(<ReasoningCard modelTurn={1} text="" status="COMPLETED" available={false} />)
+    expect(view.container.textContent).toBe('')
+  })
+
+  it('reopens in the state it had when it is mounted again under the saved message', () => {
+    const remembered = new Map<string, boolean>()
+    const remember = (id: string, open: boolean) => { remembered.set(id, open) }
+    const first = render(<ReasoningCard modelTurn={1} text="Đang tra cứu lớp" status="RUNNING" available
+      itemId="run:r1" onOpenChange={remember} />)
+    first.rerender(<ReasoningCard modelTurn={1} text="Đang tra cứu lớp" status="COMPLETED" available
+      itemId="run:r1" onOpenChange={remember} />)
+    first.unmount()
+
+    render(<ReasoningCard modelTurn={1} text="Đang tra cứu lớp" status="COMPLETED" available
+      itemId="run:r1" defaultOpen={remembered.get('run:r1')} onOpenChange={remember} />)
+    expect(screen.getByText('Đang tra cứu lớp')).toBeTruthy()
   })
 })

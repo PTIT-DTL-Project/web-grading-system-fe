@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Collapse, Tag, Typography } from 'antd'
 import { ToolOutlined, CheckCircleOutlined, SyncOutlined, CloseCircleOutlined } from '@ant-design/icons'
@@ -11,16 +11,23 @@ interface Props {
   status?: string
   durationMs?: number | null
   onExpand?: () => void
+  /** Stable item id, so the parent can restore the open state when the card is mounted again. */
+  itemId?: string
+  defaultOpen?: boolean
+  onOpenChange?: (itemId: string, open: boolean) => void
 }
 
-export const ToolExecutionCard: React.FC<Props> = ({
+export const ToolExecutionCard: React.FC<Props> = memo(function ToolExecutionCard({
   toolName,
   toolArguments,
   toolResult,
   status = 'COMPLETED',
   durationMs,
   onExpand,
-}) => {
+  itemId,
+  defaultOpen,
+  onOpenChange,
+}) {
   const { t } = useTranslation()
   const isPending = status === 'RUNNING' || status === 'QUEUED'
   const isFailed = status === 'FAILED'
@@ -29,7 +36,12 @@ export const ToolExecutionCard: React.FC<Props> = ({
     <div style={{ marginBottom: 10, marginLeft: 42 }}>
       <Collapse
         size="small"
-        onChange={keys => { if (keys.length) onExpand?.() }}
+        defaultActiveKey={defaultOpen ? ['1'] : []}
+        onChange={keys => {
+          const opened = keys.length > 0
+          if (opened) onExpand?.()
+          if (itemId) onOpenChange?.(itemId, opened)
+        }}
         style={{
           background: colors.layoutBg,
           border: `1px solid ${colors.border}`,
@@ -103,4 +115,4 @@ export const ToolExecutionCard: React.FC<Props> = ({
       />
     </div>
   )
-}
+})
