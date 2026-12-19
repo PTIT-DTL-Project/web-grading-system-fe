@@ -1,7 +1,7 @@
-import React from 'react'
+import React, { memo, useMemo } from 'react'
 import { Avatar } from 'antd'
 import { RobotOutlined } from '@ant-design/icons'
-import ReactMarkdown from 'react-markdown'
+import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { colors } from '../../../shared/theme/tokens'
 import { formatAssistantContent } from './formatAssistantContent'
@@ -13,7 +13,17 @@ interface Props {
   isStreaming?: boolean
 }
 
-export const AssistantMessage: React.FC<Props> = ({ content, isStreaming }) => {
+const remarkPlugins = [remarkGfm]
+const markdownComponents: Components = {
+  a: ({ node: _node, ...props }) => (
+    <a {...props} target="_blank" rel="noopener noreferrer" />
+  ),
+}
+
+// Memoized: the sidebar re-renders on every run event and status poll, and re-parsing the
+// markdown of every earlier message each time made the chat stutter as answers arrived.
+export const AssistantMessage: React.FC<Props> = memo(function AssistantMessage({ content, isStreaming }) {
+  const markdown = useMemo(() => formatAssistantContent(content), [content])
   return (
     <div style={{ display: 'flex', gap: 10, marginBottom: 12, alignItems: 'flex-start', minWidth: 0 }}>
       <Avatar
@@ -42,15 +52,8 @@ export const AssistantMessage: React.FC<Props> = ({ content, isStreaming }) => {
         }}
       >
         <div className="ai-assistant-markdown">
-          <ReactMarkdown
-            remarkPlugins={[remarkGfm]}
-            components={{
-              a: ({ node, ...props }) => (
-                <a {...props} target="_blank" rel="noopener noreferrer" />
-              ),
-            }}
-          >
-            {formatAssistantContent(content)}
+          <ReactMarkdown remarkPlugins={remarkPlugins} components={markdownComponents}>
+            {markdown}
           </ReactMarkdown>
           {isStreaming && (
             <span
@@ -68,4 +71,4 @@ export const AssistantMessage: React.FC<Props> = ({ content, isStreaming }) => {
       </div>
     </div>
   )
-}
+})

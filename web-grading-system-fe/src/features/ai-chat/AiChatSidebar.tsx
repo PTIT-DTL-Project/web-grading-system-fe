@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react'
 import { Button, Empty, Spin, message } from 'antd'
 import { CloseOutlined, RobotOutlined } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
@@ -49,8 +49,9 @@ export const AiChatSidebar: React.FC<Props> = ({ open, onClose }) => {
 
   const historyRunIds = [...new Set(messages.map(m => m.runId).filter((id): id is string => Boolean(id)))]
   const { streamedDelta, timelines, loadedRunIds, activeRun, isStreaming } = useRunEvents(activeRunId, historyRunIds, () => {
-    setActiveRunId(null)
-    refetchMessages()
+    // Keep the streamed answer and its timeline on screen until the saved messages arrive;
+    // clearing the run first blanked the answer and cards for the length of the refetch.
+    void refetchMessages().finally(() => setActiveRunId(null))
     refreshConversations()
   })
 
@@ -67,13 +68,24 @@ export const AiChatSidebar: React.FC<Props> = ({ open, onClose }) => {
     return () => { cancelled = true }
   }, [activeConvId, activeRunId, isMsgsLoading, messages])
 
+  // Cards move from under the pending message to under the saved one when a run ends, which
+  // mounts them again; remembering each card's open state keeps them from collapsing at that moment.
+  const cardOpenRef = useRef(new Map<string, boolean>())
+  const rememberCardOpen = useCallback((itemId: string, isOpen: boolean) => {
+    cardOpenRef.current.set(itemId, isOpen)
+  }, [])
+  const stopFollowing = useCallback(() => { followMessagesRef.current = false }, [])
+
   const renderTimeline = (runId: string) => (timelines[runId]?.items ?? []).map(item =>
     item.kind === 'reasoning'
       ? <ReasoningCard key={item.id} modelTurn={item.modelTurn} text={item.text}
-          status={item.status} available={item.available} onExpand={() => { followMessagesRef.current = false }} />
+          status={item.status} available={item.available} onExpand={stopFollowing}
+          itemId={`${runId}:${item.id}`} defaultOpen={cardOpenRef.current.get(`${runId}:${item.id}`)}
+          onOpenChange={rememberCardOpen} />
       : <ToolExecutionCard key={item.id} toolName={item.name} toolArguments={item.arguments}
           toolResult={item.result} status={item.status} durationMs={item.durationMs}
-          onExpand={() => { followMessagesRef.current = false }} />,
+          onExpand={stopFollowing} itemId={`${runId}:${item.id}`}
+          defaultOpen={cardOpenRef.current.get(`${runId}:${item.id}`)} onOpenChange={rememberCardOpen} />,
   )
 
   // Follow incoming text without restarting a smooth scroll on every stream chunk.
